@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>IGLOO // Interactive 3D Portfolio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="webgl-canvas" aria-label="Interactive 3D Portfolio"></canvas>
+
+      <!-- Blurred Ghosted Atmospheric Background Text Layer -->
+      <div class="ghost-backdrop" id="ghost-backdrop" aria-hidden="true">
+        <span class="ghost-word ghost-a" id="ghost-word-a">DATA</span>
+        <span class="ghost-word ghost-b" id="ghost-word-b">PRE-LOAD OFF / 2</span>
+        <span class="ghost-word ghost-c" id="ghost-word-c">2026</span>
+      </div>
+
+      <!-- Minimal Custom Pointer Dot -->
+      <div id="cursor-dot" class="cursor-dot" aria-hidden="true"></div>
+
+      <!-- Preloader -->
+      <div id="preloader" class="preloader">
+        <div class="preloader-inner">
+          <div class="preloader-logo" id="preloader-logo">IGLOO</div>
+          <div class="preloader-meter">
+            <span id="loader-percent">000%</span>
+            <div class="loader-track"><div class="loader-fill" id="loader-fill"></div></div>
+          </div>
+          <div class="mono-dim" id="loader-sub">INITIALIZING_SCENE</div>
+        </div>
+      </div>
+
+      <!-- Minimal Corners-Only HUD (Exact Igloo Layout) -->
+      <header class="hud-top">
+        <div class="brand-block">
+          <button class="brand-logo" id="brand-home" type="button">IGLOO</button>
+          <div class="brand-meta">
+            <div id="copyright-line">// Copyright © 2026</div>
+            <div id="owner-line">Your Studio, Inc.</div>
+            <div>All Rights Reserved.</div>
+          </div>
+        </div>
+
+        <aside class="manifesto-block" id="manifesto-block">
+          <div class="manifesto-head">/////// Manifesto</div>
+          <p class="manifesto-copy" id="manifesto-copy"></p>
+        </aside>
+      </header>
+
+      <!-- Dynamic 3D SVG Wireframe Callout Overlay (Igloo Hover + Crystal Vault Callouts) -->
+      <svg class="callout-svg" id="callout-svg" aria-hidden="true">
+        <g id="igloo-telemetry-layer"></g>
+        <g id="crystal-callout-layer"></g>
+      </svg>
+
+      <!-- Floating Crystal Text Labels (Positioned dynamically via 3D->2D projection) -->
+      <div class="crystal-labels" id="crystal-labels" aria-hidden="true">
+        <div class="crystal-tag-tl" id="crystal-tag-tl">
+          <div class="c-sub" id="crystal-code">PORTFOLIO_CO_01</div>
+          <div class="c-title" id="crystal-title">PROJECT</div>
+        </div>
+        <div class="crystal-tag-tr" id="crystal-tag-tr">
+          <div class="c-sub" id="crystal-coords">TEMP -27.41<br />-42.18</div>
+        </div>
+        <div class="crystal-tag-br" id="crystal-tag-br">
+          <div class="c-sub" id="crystal-date">D 06.01.2026</div>
+          <div class="c-cta">CLICK TO EXPLORE</div>
+        </div>
+      </div>
+
+      <!-- Bottom-Left Sound Toggle (Clean Borderless Style) -->
+      <footer class="hud-bottom">
+        <button class="sound-toggle" id="btn-sound" type="button">
+          <span class="sound-wave" id="sound-wave" aria-hidden="true">
+            <i></i><i></i><i></i><i></i><i></i>
+          </span>
+          <span id="sound-label">Sound: Off</span>
+        </button>
+
+        <div class="scroll-hint" id="scroll-hint">SCROLL TO EXPLORE</div>
+      </footer>
+
+      <!-- Bottom-Center Minimal Pedestal Carousel (Act III Only) -->
+      <div class="pedestal-nav" id="pedestal-nav" aria-hidden="true">
+        <button class="bracket-arrow" id="pedestal-prev" type="button" aria-label="Previous link">‹</button>
+        <a class="pedestal-link-box" id="pedestal-link" href="#" target="_blank" rel="noopener noreferrer">
+          <span class="corner-tl"></span>
+          <span class="corner-tr"></span>
+          <span class="corner-bl"></span>
+          <span class="corner-br"></span>
+          <span id="pedestal-link-label">GitHub</span>
+        </a>
+        <button class="bracket-arrow" id="pedestal-next" type="button" aria-label="Next link">›</button>
+      </div>
+
+      <!-- Full-Screen Frosted Case Study Overlay (Opened on Crystal Click) -->
+      <div class="case-view" id="case-view" role="dialog" aria-modal="true" aria-hidden="true">
+        <button class="case-close" id="case-close" type="button">
+          <span>Close</span>
+          <span class="close-box">×</span>
+        </button>
+
+        <div class="case-content">
+          <div class="case-section-label" id="case-label-summary">/////// Summary</div>
+          <p class="case-paragraph" id="case-p1"></p>
+          <p class="case-paragraph" id="case-p2"></p>
+
+          <div class="case-split">
+            <div>
+              <div class="case-section-label">// Discover</div>
+              <div class="case-meta-list" id="case-discover"></div>
+            </div>
+            <div>
+              <div class="case-section-label">// Visit</div>
+              <a class="case-visit-link" id="case-visit" href="#" target="_blank" rel="noopener noreferrer">[ website ]</a>
+            </div>
+          </div>
+
+          <div class="case-arrows">
+            <button class="case-step-btn" id="case-prev" type="button">[ ← prev ]</button>
+            <button class="case-step-btn" id="case-next" type="button">[ next → ]</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

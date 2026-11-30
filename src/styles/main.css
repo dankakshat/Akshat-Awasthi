@@ -1,0 +1,603 @@
+/* ==========================================================================
+   IGLOO // ULTRA-MINIMAL MONOCHROME ARCHITECTURAL HUD
+   Pure WebGL viewport with raw monospace corner typography, wireframe callouts,
+   frosted full-screen case study view, and bottom-center pedestal carousel.
+   ========================================================================== */
+
+:root {
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --ink: #eef2f6;
+  --ink-dim: rgba(238, 242, 246, 0.62);
+  --ink-faint: rgba(238, 242, 246, 0.36);
+  --mist-bg: #79808a;
+  --case-bg: rgba(34, 38, 45, 0.78);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--mist-bg);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+#app {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+#webgl-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 2;
+  touch-action: none;
+}
+
+/* Ghosted background words blurred subtly in the atmospheric mist */
+.ghost-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.ghost-backdrop.is-visible {
+  opacity: 1;
+}
+
+.ghost-word {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  color: rgba(255, 255, 255, 0.11);
+  filter: blur(5px);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.ghost-a {
+  top: 28%;
+  left: 6%;
+  font-size: clamp(28px, 4vw, 54px);
+}
+
+.ghost-b {
+  top: 48%;
+  left: 14%;
+  font-size: clamp(24px, 3.2vw, 44px);
+}
+
+.ghost-c {
+  top: 44%;
+  right: 9%;
+  font-size: clamp(32px, 4.4vw, 58px);
+}
+
+/* Tiny crisp pointer dot */
+.cursor-dot {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.45);
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0;
+  transition: transform 0.15s ease, opacity 0.2s ease;
+}
+
+.cursor-dot.is-visible {
+  opacity: 1;
+}
+
+.cursor-dot.is-hover {
+  transform: scale(2.1);
+  background: #ffffff;
+}
+
+@media (pointer: coarse) {
+  .cursor-dot {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   PRELOADER
+   ========================================================================== */
+.preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  background: #14171c;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.8s ease;
+}
+
+.preloader.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.preloader-inner {
+  width: min(320px, 84vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.preloader-logo {
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+}
+
+.preloader-meter {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  color: var(--ink-dim);
+}
+
+.loader-track {
+  width: 100%;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.loader-fill {
+  height: 100%;
+  width: 0%;
+  background: #ffffff;
+  transition: width 0.12s linear;
+}
+
+.mono-dim {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--ink-faint);
+}
+
+/* ==========================================================================
+   CORNERS-ONLY MINIMAL HUD
+   ========================================================================== */
+.hud-top {
+  position: fixed;
+  top: 26px;
+  left: 34px;
+  right: 34px;
+  z-index: 25;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  pointer-events: none;
+}
+
+.brand-block {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.brand-logo {
+  background: none;
+  border: none;
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: left;
+  cursor: pointer;
+  line-height: 1;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.22);
+}
+
+.brand-meta {
+  font-size: 10.5px;
+  line-height: 1.55;
+  letter-spacing: 0.05em;
+  color: rgba(255, 255, 255, 0.78);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.28);
+  transition: opacity 0.4s ease;
+}
+
+.manifesto-block {
+  max-width: 245px;
+  text-align: right;
+  font-size: 10.5px;
+  line-height: 1.55;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.82);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.28);
+  transition: opacity 0.45s ease;
+}
+
+.manifesto-head {
+  margin-bottom: 6px;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.brand-meta.is-hidden,
+.manifesto-block.is-hidden {
+  opacity: 0;
+}
+
+/* ==========================================================================
+   3D SVG WIREFRAME TELEMETRY & CRYSTAL CALLOUTS
+   ========================================================================== */
+.callout-svg {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 14;
+  pointer-events: none;
+}
+
+.crystal-labels {
+  position: fixed;
+  inset: 0;
+  z-index: 16;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.crystal-labels.is-visible {
+  opacity: 1;
+}
+
+.crystal-tag-tl,
+.crystal-tag-tr,
+.crystal-tag-br {
+  position: fixed;
+  white-space: nowrap;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.38);
+}
+
+.c-sub {
+  font-size: 10px;
+  line-height: 1.45;
+  letter-spacing: 0.1em;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.c-title {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: #ffffff;
+  margin-top: 2px;
+}
+
+.c-cta {
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+  color: #ffffff;
+  margin-top: 2px;
+}
+
+/* ==========================================================================
+   BOTTOM BAR & SOUND TOGGLE
+   ========================================================================== */
+.hud-bottom {
+  position: fixed;
+  bottom: 24px;
+  left: 34px;
+  right: 34px;
+  z-index: 25;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: none;
+}
+
+.sound-toggle {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.86);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.3);
+}
+
+.sound-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 12px;
+}
+
+.sound-wave i {
+  display: block;
+  width: 1.5px;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.sound-wave.is-playing i {
+  animation: waveBar 0.85s ease-in-out infinite alternate;
+}
+
+.sound-wave.is-playing i:nth-child(2) { animation-delay: 0.14s; }
+.sound-wave.is-playing i:nth-child(3) { animation-delay: 0.28s; }
+.sound-wave.is-playing i:nth-child(4) { animation-delay: 0.42s; }
+.sound-wave.is-playing i:nth-child(5) { animation-delay: 0.2s; }
+
+@keyframes waveBar {
+  from { height: 3px; }
+  to { height: 12px; }
+}
+
+.scroll-hint {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: rgba(255, 255, 255, 0.56);
+  transition: opacity 0.4s ease;
+}
+
+.scroll-hint.is-hidden {
+  opacity: 0;
+}
+
+/* ==========================================================================
+   BOTTOM-CENTER PEDESTAL CAROUSEL (ACT III)
+   ========================================================================== */
+.pedestal-nav {
+  position: fixed;
+  left: 50%;
+  bottom: 42px;
+  transform: translateX(-50%);
+  z-index: 26;
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease;
+}
+
+.pedestal-nav.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.bracket-arrow {
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 20px;
+  line-height: 1;
+  padding: 8px 14px;
+  cursor: pointer;
+  transition: color 0.2s ease, transform 0.2s ease;
+}
+
+.bracket-arrow:hover {
+  color: #ffffff;
+  transform: scale(1.15);
+}
+
+.pedestal-link-box {
+  position: relative;
+  min-width: 148px;
+  padding: 12px 24px;
+  text-align: center;
+  text-decoration: none;
+  color: #ffffff;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  background: rgba(20, 23, 28, 0.35);
+  backdrop-filter: blur(8px);
+  transition: background-color 0.25s ease;
+}
+
+.pedestal-link-box:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.pedestal-link-box span[class^='corner-'] {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-color: rgba(255, 255, 255, 0.75);
+  border-style: solid;
+}
+
+.corner-tl { top: 0; left: 0; border-width: 1px 0 0 1px; }
+.corner-tr { top: 0; right: 0; border-width: 1px 1px 0 0; }
+.corner-bl { bottom: 0; left: 0; border-width: 0 0 1px 1px; }
+.corner-br { bottom: 0; right: 0; border-width: 0 1px 1px 0; }
+
+/* ==========================================================================
+   FULL-SCREEN FROSTED CASE STUDY VIEW
+   ========================================================================== */
+.case-view {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: var(--case-bg);
+  backdrop-filter: blur(18px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 72px 32px 64px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.45s ease, visibility 0.45s ease;
+}
+
+.case-view.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.case-close {
+  position: fixed;
+  top: 26px;
+  right: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: none;
+  border: none;
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+
+.close-box {
+  width: 24px;
+  height: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+}
+
+.case-content {
+  width: min(560px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.case-section-label {
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  color: var(--ink-dim);
+}
+
+.case-paragraph {
+  font-size: 12px;
+  line-height: 1.72;
+  letter-spacing: 0.03em;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.case-split {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 24px;
+  padding-top: 8px;
+}
+
+.case-meta-list {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.case-visit-link {
+  display: inline-block;
+  margin-top: 10px;
+  font-size: 11.5px;
+  color: #ffffff;
+  text-decoration: none;
+  letter-spacing: 0.08em;
+}
+
+.case-visit-link:hover {
+  text-decoration: underline;
+}
+
+.case-arrows {
+  display: flex;
+  gap: 18px;
+  padding-top: 10px;
+}
+
+.case-step-btn {
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.65);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+
+.case-step-btn:hover {
+  color: #ffffff;
+}
+
+/* Hide crystal callouts when Case Study is open */
+#app.is-case-open .crystal-labels,
+#app.is-case-open .callout-svg {
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+@media (max-width: 720px) {
+  .hud-top {
+    top: 18px;
+    left: 18px;
+    right: 18px;
+  }
+
+  .manifesto-block {
+    max-width: 170px;
+    font-size: 9.5px;
+  }
+
+  .hud-bottom {
+    bottom: 18px;
+    left: 18px;
+    right: 18px;
+  }
+
+  .case-split {
+    grid-template-columns: 1fr;
+  }
+}
