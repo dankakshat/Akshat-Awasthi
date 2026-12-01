@@ -72,12 +72,13 @@ function buildSculptedIceSlabGeometry(seed: number): THREE.BufferGeometry {
 }
 
 function selectInnerModel(index: number, assets: LoadedAssets): THREE.Group {
+  const variant = index % 4;
   const clone =
-    index === 0
+    variant === 0
       ? assets.models.marbleBust.clone()
-      : index === 1
+      : variant === 1
         ? assets.models.catStatue.clone()
-        : index === 2
+        : variant === 2
           ? assets.models.gothicStatue.clone()
           : assets.models.boulder.clone();
 
@@ -91,7 +92,7 @@ function selectInnerModel(index: number, assets: LoadedAssets): THREE.Group {
     }
   });
 
-  if (index === 3) {
+  if (variant === 3) {
     clone.scale.multiplyScalar(0.58);
     const ringMat = new THREE.MeshStandardMaterial({
       color: '#aeb6c2',
@@ -115,7 +116,7 @@ export class CrystalVault {
   public readonly slabs: IceSlabInstance[] = [];
   public readonly hitMeshes: THREE.Mesh[] = [];
 
-  constructor(scene: THREE.Scene, projects: ProjectItem[], assets: LoadedAssets) {
+  constructor(scene: THREE.Scene, featuredProjects: ProjectItem[], assets: LoadedAssets) {
     const iceNormal = assets.iceNormalMap.clone();
     iceNormal.repeat.set(2.2, 2.8);
     iceNormal.needsUpdate = true;
@@ -124,7 +125,7 @@ export class CrystalVault {
     iceRough.repeat.set(2.2, 2.8);
     iceRough.needsUpdate = true;
 
-    projects.forEach((project, idx) => {
+    featuredProjects.forEach((project, idx) => {
       const x = (idx % 2 === 0 ? -1 : 1) * 1.25;
       const y = 20 + idx * 17;
       const z = -22 - idx * 24;
@@ -221,9 +222,22 @@ export class CrystalVault {
     scene.add(this.group);
   }
 
-  public update(elapsed: number, delta: number, pointerX: number, pointerY: number): void {
-    for (const slab of this.slabs) {
-      slab.update(elapsed, delta, pointerX, pointerY);
+  public update(
+    elapsed: number,
+    delta: number,
+    pointerX: number,
+    pointerY: number,
+    currentScroll: number,
+    slabStops: number[]
+  ): void {
+    for (let i = 0; i < this.slabs.length; i++) {
+      const slab = this.slabs[i];
+      const stop = slabStops[i] ?? 0;
+      const inRange = Math.abs(currentScroll - stop) < 0.16;
+      slab.group.visible = inRange;
+      if (inRange) {
+        slab.update(elapsed, delta, pointerX, pointerY);
+      }
     }
   }
 }

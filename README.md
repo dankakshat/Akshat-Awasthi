@@ -1,6 +1,6 @@
-# Interactive 3D WebGL Portfolio
+# AKSHAT AWASTHI (@dankakshat) — Interactive 3D WebGL Portfolio
 
-Real-time WebGL architectural portfolio built with **TypeScript**, **Three.js**, **GLSL**, and **Vite**, featuring:
+Real-time WebGL architectural portfolio for **Akshat Awasthi** built with **TypeScript**, **Three.js**, **GLSL**, and **Vite**, showcasing **21 GitHub projects** across Machine Learning, Linux eBPF/XDP Systems, Mobile, and 3D WebGL.
 
 - **Alpine Mountain Ridge & PBR Igloo**: Procedural ridged-multifractal terrain blending CC0 1K `snow_02` and `cliff_side` PBR maps, HDRI environment reflections (`horn-koppe_snow_1k.hdr`), soft cast shadows, photogrammetry `boulder_01` outcrops, and interactive brick hover extrusion + telemetry callouts.
 - **Refractive Chromatic Crystal Vaults**: Fractured procedural ice slabs using multi-pass `MeshPhysicalMaterial` transmission (`ior: 1.31`), RGB dispersion, Voronoi fracture normal/roughness maps, and real photogrammetry `.gltf` sculptures frozen inside (`marble_bust_01`, `concrete_cat_statue`, `gothic_statue`, `boulder_01`).

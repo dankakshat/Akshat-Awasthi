@@ -11,7 +11,7 @@ import { GLSL_FBM_3D, GLSL_SIMPLEX_NOISE_3D } from '../shaders/noise.glsl';
  */
 export class PortalGate {
   public readonly group = new THREE.Group();
-  public readonly center = new THREE.Vector3(0, 78, -120);
+  public readonly center = new THREE.Vector3(0, 122, -176);
 
   private readonly outerRingGroup = new THREE.Group();
   private readonly midRingGroup = new THREE.Group();

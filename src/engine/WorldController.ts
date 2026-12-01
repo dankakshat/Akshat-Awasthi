@@ -28,11 +28,9 @@ export interface WorldCallbacks {
   onReady: () => void;
 }
 
-export const SLAB_PROGRESS_STOPS = [0.25, 0.375, 0.5, 0.625];
-export const SECTION_STOPS = [0.0, 0.25, 0.375, 0.5, 0.625, 0.75, 1.0];
-
 /**
  * Master photorealistic PBR + GPGPU WebGL scene orchestrator.
+ * Supports dynamic number of featured 3D Crystal Slabs along the sky spline.
  */
 export class WorldController {
   private readonly canvas: HTMLCanvasElement;
@@ -50,19 +48,22 @@ export class WorldController {
   private readonly audio: AudioEngine;
   private readonly callbacks: WorldCallbacks;
 
+  private slabStops: number[] = [];
+  private sectionStops: number[] = [0, 1];
   private cameraCurve!: THREE.CatmullRomCurve3;
   private lookCurve!: THREE.CatmullRomCurve3;
 
   private readonly raycaster = new THREE.Raycaster();
   private readonly pointerNdc = new THREE.Vector2(0, 0);
   private readonly smoothPointer = new THREE.Vector2(0, 0);
-  private readonly particlePlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 148);
+  private readonly particlePlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 204);
   private readonly planeIntersect = new THREE.Vector3();
 
   private targetScroll = 0;
   private currentScroll = 0;
   private scrollVelocity = 0;
 
+  private overlayBlocked = false;
   private inspectedSlab: IceSlabInstance | null = null;
   private inspectBlend = 0;
   private hoveredSlab: IceSlabInstance | null = null;
@@ -107,7 +108,7 @@ export class WorldController {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 420);
+    this.camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 460);
     this.atmosphere = new AtmosphereSystem(this.scene);
     this.post = new PostProcessPipeline(this.renderer, this.scene, this.camera, width, height);
 
@@ -122,30 +123,41 @@ export class WorldController {
       this.scene.environment = assets.envMap;
       this.scene.environmentIntensity = 0.92;
 
+      const featured = config.projects.filter((p) => p.featured);
+
       this.terrain = new TerrainSystem(this.scene, assets);
       this.igloo = new IglooHero(this.scene, assets);
-      this.vault = new CrystalVault(this.scene, config.projects, assets);
+      this.vault = new CrystalVault(this.scene, featured, assets);
       this.portal = new PortalGate(this.scene, assets);
       this.particles = new ParticleMatrix(this.scene, this.renderer, assets);
 
       const iglooY = this.igloo.center.y;
+      const pZ = this.portal.center.z;
+      const cZ = this.particles.center.z;
+      const chamberY = this.portal.center.y;
+
       const camPoints = [
-        new THREE.Vector3(0.25, iglooY + 2.4, 10.6), // 0.000 Summit Igloo
-        new THREE.Vector3(0.0, 9.5, 2.0), // 0.125 Sky Tilt
-        ...this.vault.slabs.map((s) => s.cameraPosition), // 0.25, 0.375, 0.50, 0.625 Slabs
-        new THREE.Vector3(0.0, 78.0, -107.0), // 0.750 Portal Approach (full ring framed cleanly)
-        new THREE.Vector3(0.0, 78.0, -124.5), // 0.875 Portal Exit
-        new THREE.Vector3(0.0, 78.4, -137.5), // 1.000 Pedestal Chamber
+        new THREE.Vector3(0.25, iglooY + 2.4, 10.6), // 0: Summit Igloo
+        new THREE.Vector3(0.0, 9.5, 2.0), // 1: Sky Tilt
+        ...this.vault.slabs.map((s) => s.cameraPosition), // 2..(2+N-1): Featured Crystal Slabs
+        new THREE.Vector3(0.0, chamberY, pZ + 13.0), // Portal Approach
+        new THREE.Vector3(0.0, chamberY, pZ - 4.5), // Portal Exit
+        new THREE.Vector3(0.0, chamberY + 0.4, cZ + 10.5), // Pedestal Chamber
       ];
 
       const lookPoints = [
         new THREE.Vector3(0.4, iglooY + 1.45, 0.3),
         new THREE.Vector3(0.0, 17.0, -14.0),
         ...this.vault.slabs.map((s) => s.lookTarget),
-        new THREE.Vector3(0.0, 78.0, -148.0),
-        new THREE.Vector3(0.0, 78.0, -148.0),
-        new THREE.Vector3(0.0, 77.5, -148.0),
+        new THREE.Vector3(0.0, chamberY, cZ),
+        new THREE.Vector3(0.0, chamberY, cZ),
+        new THREE.Vector3(0.0, chamberY - 0.5, cZ),
       ];
+
+      const segments = camPoints.length - 1;
+      this.slabStops = this.vault.slabs.map((_, i) => (i + 2) / segments);
+      const portalStop = (this.vault.slabs.length + 2) / segments;
+      this.sectionStops = [0, ...this.slabStops, portalStop, 1.0];
 
       this.cameraCurve = new THREE.CatmullRomCurve3(camPoints, false, 'catmullrom', 0.4);
       this.lookCurve = new THREE.CatmullRomCurve3(lookPoints, false, 'catmullrom', 0.4);
@@ -185,9 +197,9 @@ export class WorldController {
   };
 
   private handleWheel = (e: WheelEvent): void => {
-    if (!this.isInitialized || this.inspectedSlab) return;
+    if (!this.isInitialized || this.inspectedSlab || this.overlayBlocked) return;
     e.preventDefault();
-    const delta = THREE.MathUtils.clamp(e.deltaY * 0.00038, -0.055, 0.055);
+    const delta = THREE.MathUtils.clamp(e.deltaY * 0.00034, -0.05, 0.05);
     this.targetScroll = THREE.MathUtils.clamp(this.targetScroll + delta, 0, 1);
   };
 
@@ -198,11 +210,11 @@ export class WorldController {
   };
 
   private handleTouchMove = (e: TouchEvent): void => {
-    if (!this.isInitialized || this.inspectedSlab || e.touches.length !== 1) return;
+    if (!this.isInitialized || this.inspectedSlab || this.overlayBlocked || e.touches.length !== 1) return;
     e.preventDefault();
     const dy = this.touchStartY - e.touches[0].clientY;
     this.touchStartY = e.touches[0].clientY;
-    const delta = THREE.MathUtils.clamp(dy * 0.0012, -0.055, 0.055);
+    const delta = THREE.MathUtils.clamp(dy * 0.0011, -0.05, 0.05);
     this.targetScroll = THREE.MathUtils.clamp(this.targetScroll + delta, 0, 1);
   };
 
@@ -217,12 +229,16 @@ export class WorldController {
 
   private handlePointerUp = (e: PointerEvent): void => {
     const moved = Math.hypot(e.clientX - this.pointerDownPos.x, e.clientY - this.pointerDownPos.y);
-    if (!this.isInitialized || moved > 8 || this.inspectedSlab) return;
+    if (!this.isInitialized || moved > 8 || this.inspectedSlab || this.overlayBlocked) return;
 
     if (this.hoveredSlab) {
       this.inspectProject(this.hoveredSlab.project);
     }
   };
+
+  public setOverlayBlocked(blocked: boolean): void {
+    this.overlayBlocked = blocked;
+  }
 
   public scrollToProgress(progress: number): void {
     if (!this.isInitialized) return;
@@ -236,24 +252,26 @@ export class WorldController {
     if (!this.isInitialized) return;
     let bestIdx = 0;
     let bestDist = Infinity;
-    SECTION_STOPS.forEach((s, i) => {
+    this.sectionStops.forEach((s, i) => {
       const d = Math.abs(this.targetScroll - s);
       if (d < bestDist) {
         bestDist = d;
         bestIdx = i;
       }
     });
-    const nextIdx = THREE.MathUtils.clamp(bestIdx + direction, 0, SECTION_STOPS.length - 1);
-    this.scrollToProgress(SECTION_STOPS[nextIdx]);
+    const nextIdx = THREE.MathUtils.clamp(bestIdx + direction, 0, this.sectionStops.length - 1);
+    this.scrollToProgress(this.sectionStops[nextIdx]);
   }
 
   public inspectProject(project: ProjectItem): void {
     if (!this.isInitialized) return;
     const slab = this.vault.slabs.find((s) => s.project.id === project.id);
-    if (!slab) return;
-
-    this.inspectedSlab = slab;
-    this.targetScroll = SLAB_PROGRESS_STOPS[slab.index];
+    if (slab) {
+      this.inspectedSlab = slab;
+      this.targetScroll = this.slabStops[slab.index] ?? this.targetScroll;
+    } else {
+      this.inspectedSlab = null;
+    }
     this.post.triggerDive(1.0);
     this.audio.playDive(true);
     this.callbacks.onOpenProject(project);
@@ -330,7 +348,7 @@ export class WorldController {
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
 
     let brickIdx = -1;
-    if (this.currentScroll < 0.1) {
+    if (this.currentScroll < 0.08 && !this.overlayBlocked) {
       const brickHits = this.raycaster.intersectObjects(this.igloo.hitMeshes, false);
       if (brickHits.length > 0) {
         brickIdx = brickHits[0].object.userData.brickIndex as number;
@@ -345,11 +363,22 @@ export class WorldController {
     }
 
     const telemetry = this.igloo.update(elapsed, delta, this.camera, w, h);
-    this.callbacks.onIglooTelemetry(this.currentScroll < 0.08 ? telemetry : []);
+    this.callbacks.onIglooTelemetry(
+      this.currentScroll < 0.06 && !this.overlayBlocked ? telemetry : []
+    );
+
+    const firstSlab = (this.slabStops[0] ?? 0.2) - 0.07;
+    const lastSlab = (this.slabStops[this.slabStops.length - 1] ?? 0.7) + 0.07;
 
     let activeHover: IceSlabInstance | null = null;
-    if (this.currentScroll >= 0.15 && this.currentScroll <= 0.72 && !this.inspectedSlab) {
-      const slabHits = this.raycaster.intersectObjects(this.vault.hitMeshes, false);
+    if (
+      this.currentScroll >= firstSlab &&
+      this.currentScroll <= lastSlab &&
+      !this.inspectedSlab &&
+      !this.overlayBlocked
+    ) {
+      const visibleHits = this.vault.hitMeshes.filter((m) => m.parent?.visible);
+      const slabHits = this.raycaster.intersectObjects(visibleHits, false);
       if (slabHits.length > 0) {
         activeHover = this.vault.slabs[slabHits[0].object.userData.slabIndex as number];
       }
@@ -367,19 +396,26 @@ export class WorldController {
       this.callbacks.onHoverInteractive(true);
     }
 
-    this.vault.update(elapsed, delta, this.smoothPointer.x, this.smoothPointer.y);
+    this.vault.update(
+      elapsed,
+      delta,
+      this.smoothPointer.x,
+      this.smoothPointer.y,
+      this.currentScroll,
+      this.slabStops
+    );
 
     let nearestSlab: IceSlabInstance | null = null;
     let nearestDist = Infinity;
     for (let i = 0; i < this.vault.slabs.length; i++) {
-      const d = Math.abs(this.currentScroll - SLAB_PROGRESS_STOPS[i]);
-      if (d < 0.055 && d < nearestDist) {
+      const d = Math.abs(this.currentScroll - this.slabStops[i]);
+      if (d < 0.045 && d < nearestDist) {
         nearestDist = d;
         nearestSlab = this.vault.slabs[i];
       }
     }
 
-    if (nearestSlab && !this.inspectedSlab) {
+    if (nearestSlab && !this.inspectedSlab && !this.overlayBlocked) {
       this.callbacks.onActiveSlabCallout({
         project: nearestSlab.project,
         tl: this.projectObject(nearestSlab.tlAnchor, w, h),
@@ -391,13 +427,14 @@ export class WorldController {
       this.callbacks.onActiveSlabCallout(null);
     }
 
-    this.portal.group.visible = this.currentScroll > 0.66;
-    this.particles.group.visible = this.currentScroll > 0.81;
+    const portalStop = this.sectionStops[this.sectionStops.length - 2] ?? 0.8;
+    this.portal.group.visible = this.currentScroll > portalStop - 0.12;
+    this.particles.group.visible = this.currentScroll > portalStop + 0.06;
 
     this.portal.update(elapsed, this.camera.position);
 
     let cursorOnPedestal: THREE.Vector3 | null = null;
-    if (this.currentScroll > 0.88) {
+    if (this.currentScroll > 0.91 && !this.overlayBlocked) {
       const normal = new THREE.Vector3()
         .subVectors(this.camera.position, this.particles.center)
         .normalize();

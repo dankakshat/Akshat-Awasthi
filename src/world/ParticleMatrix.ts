@@ -69,7 +69,7 @@ function sampleGroupSurfaces(
  */
 export class ParticleMatrix {
   public readonly group = new THREE.Group();
-  public readonly center = new THREE.Vector3(0, 78, -148);
+  public readonly center = new THREE.Vector3(0, 122, -204);
 
   private readonly gpuCompute: GPUComputationRenderer;
   private readonly posVar: Variable;

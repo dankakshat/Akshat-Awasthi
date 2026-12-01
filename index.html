@@ -3,7 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>IGLOO // Interactive 3D Portfolio</title>
+    <title>AKSHAT AWASTHI // @dankakshat — 3D Portfolio</title>
+    <meta name="description" content="Akshat Awasthi (@dankakshat) — Aspiring ML Engineer & Systems Builder. Interactive WebGL portfolio showcasing 21 GitHub projects across AI, eBPF, Android, and 3D." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -17,8 +18,8 @@
 
       <!-- Blurred Ghosted Atmospheric Background Text Layer -->
       <div class="ghost-backdrop" id="ghost-backdrop" aria-hidden="true">
-        <span class="ghost-word ghost-a" id="ghost-word-a">DATA</span>
-        <span class="ghost-word ghost-b" id="ghost-word-b">PRE-LOAD OFF / 2</span>
+        <span class="ghost-word ghost-a" id="ghost-word-a">ML // SYSTEMS</span>
+        <span class="ghost-word ghost-b" id="ghost-word-b">@DANKAKSHAT</span>
         <span class="ghost-word ghost-c" id="ghost-word-c">2026</span>
       </div>
 
@@ -28,7 +29,7 @@
       <!-- Preloader -->
       <div id="preloader" class="preloader">
         <div class="preloader-inner">
-          <div class="preloader-logo" id="preloader-logo">IGLOO</div>
+          <div class="preloader-logo" id="preloader-logo">AKSHAT</div>
           <div class="preloader-meter">
             <span id="loader-percent">000%</span>
             <div class="loader-track"><div class="loader-fill" id="loader-fill"></div></div>
@@ -37,14 +38,14 @@
         </div>
       </div>
 
-      <!-- Minimal Corners-Only HUD (Exact Igloo Layout) -->
+      <!-- Minimal Corners-Only HUD -->
       <header class="hud-top">
         <div class="brand-block">
-          <button class="brand-logo" id="brand-home" type="button">IGLOO</button>
+          <button class="brand-logo" id="brand-home" type="button">AKSHAT</button>
           <div class="brand-meta">
             <div id="copyright-line">// Copyright © 2026</div>
-            <div id="owner-line">Your Studio, Inc.</div>
-            <div>All Rights Reserved.</div>
+            <div id="owner-line">Akshat Awasthi (@dankakshat)</div>
+            <div>India · ML &amp; Systems</div>
           </div>
         </div>
 
@@ -54,13 +55,13 @@
         </aside>
       </header>
 
-      <!-- Dynamic 3D SVG Wireframe Callout Overlay (Igloo Hover + Crystal Vault Callouts) -->
+      <!-- Dynamic 3D SVG Wireframe Callout Overlay -->
       <svg class="callout-svg" id="callout-svg" aria-hidden="true">
         <g id="igloo-telemetry-layer"></g>
         <g id="crystal-callout-layer"></g>
       </svg>
 
-      <!-- Floating Crystal Text Labels (Positioned dynamically via 3D->2D projection) -->
+      <!-- Floating Crystal Text Labels -->
       <div class="crystal-labels" id="crystal-labels" aria-hidden="true">
         <div class="crystal-tag-tl" id="crystal-tag-tl">
           <div class="c-sub" id="crystal-code">PORTFOLIO_CO_01</div>
@@ -70,12 +71,12 @@
           <div class="c-sub" id="crystal-coords">TEMP -27.41<br />-42.18</div>
         </div>
         <div class="crystal-tag-br" id="crystal-tag-br">
-          <div class="c-sub" id="crystal-date">D 06.01.2026</div>
+          <div class="c-sub" id="crystal-date">D 11.24.2026</div>
           <div class="c-cta">CLICK TO EXPLORE</div>
         </div>
       </div>
 
-      <!-- Bottom-Left Sound Toggle (Clean Borderless Style) -->
+      <!-- Bottom Bar: Sound Toggle Left, Minimal Archive Trigger Right -->
       <footer class="hud-bottom">
         <button class="sound-toggle" id="btn-sound" type="button">
           <span class="sound-wave" id="sound-wave" aria-hidden="true">
@@ -84,10 +85,13 @@
           <span id="sound-label">Sound: Off</span>
         </button>
 
-        <div class="scroll-hint" id="scroll-hint">SCROLL TO EXPLORE</div>
+        <div class="hud-bottom-right">
+          <span class="scroll-hint" id="scroll-hint">SCROLL TO EXPLORE</span>
+          <button class="archive-trigger" id="btn-open-archive" type="button">[ Archive // 21 ]</button>
+        </div>
       </footer>
 
-      <!-- Bottom-Center Minimal Pedestal Carousel (Act III Only) -->
+      <!-- Bottom-Center Minimal Pedestal Carousel -->
       <div class="pedestal-nav" id="pedestal-nav" aria-hidden="true">
         <button class="bracket-arrow" id="pedestal-prev" type="button" aria-label="Previous link">‹</button>
         <a class="pedestal-link-box" id="pedestal-link" href="#" target="_blank" rel="noopener noreferrer">
@@ -100,7 +104,7 @@
         <button class="bracket-arrow" id="pedestal-next" type="button" aria-label="Next link">›</button>
       </div>
 
-      <!-- Full-Screen Frosted Case Study Overlay (Opened on Crystal Click) -->
+      <!-- Full-Screen Frosted Case Study View -->
       <div class="case-view" id="case-view" role="dialog" aria-modal="true" aria-hidden="true">
         <button class="case-close" id="case-close" type="button">
           <span>Close</span>
@@ -109,6 +113,7 @@
 
         <div class="case-content">
           <div class="case-section-label" id="case-label-summary">/////// Summary</div>
+          <div class="case-title-line" id="case-title-line"></div>
           <p class="case-paragraph" id="case-p1"></p>
           <p class="case-paragraph" id="case-p2"></p>
 
@@ -119,14 +124,45 @@
             </div>
             <div>
               <div class="case-section-label">// Visit</div>
-              <a class="case-visit-link" id="case-visit" href="#" target="_blank" rel="noopener noreferrer">[ website ]</a>
+              <div class="case-visit-group">
+                <a class="case-visit-link" id="case-visit-github" href="#" target="_blank" rel="noopener noreferrer">[ github ↗ ]</a>
+                <a class="case-visit-link" id="case-visit-live" href="#" target="_blank" rel="noopener noreferrer">[ live demo ↗ ]</a>
+              </div>
             </div>
           </div>
 
           <div class="case-arrows">
             <button class="case-step-btn" id="case-prev" type="button">[ ← prev ]</button>
             <button class="case-step-btn" id="case-next" type="button">[ next → ]</button>
+            <button class="case-step-btn" id="case-to-archive" type="button">[ all 21 repos ]</button>
           </div>
+        </div>
+      </div>
+
+      <!-- Full-Screen Frosted GitHub Archive View (All 21 Projects + Skills + Bio) -->
+      <div class="archive-view" id="archive-view" role="dialog" aria-modal="true" aria-hidden="true">
+        <button class="case-close" id="archive-close" type="button">
+          <span>Close</span>
+          <span class="close-box">×</span>
+        </button>
+
+        <div class="archive-inner">
+          <div class="archive-head">
+            <div>
+              <div class="case-section-label">/////// AKSHAT AWASTHI · @DANKAKSHAT</div>
+              <p class="archive-bio" id="archive-bio"></p>
+            </div>
+            <div class="archive-skills" id="archive-skills"></div>
+          </div>
+
+          <div class="archive-filters" id="archive-filters">
+            <button class="filter-btn is-active" data-filter="all" type="button">[ All (21) ]</button>
+            <button class="filter-btn" data-filter="ai-ml" type="button">[ AI &amp; ML ]</button>
+            <button class="filter-btn" data-filter="systems" type="button">[ Systems &amp; Tools ]</button>
+            <button class="filter-btn" data-filter="web-3d" type="button">[ Web &amp; 3D ]</button>
+          </div>
+
+          <div class="archive-grid" id="archive-grid"></div>
         </div>
       </div>
     </div>

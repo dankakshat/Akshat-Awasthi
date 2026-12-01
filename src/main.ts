@@ -1,5 +1,5 @@
 import './styles/main.css';
-import { PORTFOLIO_DATA, ProjectItem } from './data/portfolio';
+import { PORTFOLIO_DATA, ProjectCategory, ProjectItem } from './data/portfolio';
 import { AudioEngine } from './engine/AudioEngine';
 import { scrambleText } from './engine/ScrambleText';
 import { ProjectedCallout, WorldController } from './engine/WorldController';
@@ -43,6 +43,8 @@ class IglooPortfolioApp {
   private readonly pedestalLinkLabel = qs<HTMLSpanElement>('#pedestal-link-label');
 
   private readonly caseView = qs<HTMLDivElement>('#case-view');
+  private readonly archiveView = qs<HTMLDivElement>('#archive-view');
+  private readonly archiveGrid = qs<HTMLDivElement>('#archive-grid');
 
   private activeSlabId = '';
   private activeModalIndex = -1;
@@ -55,16 +57,54 @@ class IglooPortfolioApp {
   }
 
   private hydrateContent(): void {
-    const { identity, pedestalLinks } = PORTFOLIO_DATA;
+    const { identity, pedestalLinks, projects } = PORTFOLIO_DATA;
     qs<HTMLButtonElement>('#brand-home').textContent = identity.brand;
     qs<HTMLDivElement>('#preloader-logo').textContent = identity.brand;
     qs<HTMLDivElement>('#copyright-line').textContent = identity.copyright;
     qs<HTMLDivElement>('#owner-line').textContent = identity.owner;
     qs<HTMLParagraphElement>('#manifesto-copy').textContent = identity.manifesto;
 
+    qs<HTMLButtonElement>('#btn-open-archive').textContent = `[ Archive // ${projects.length} ]`;
+    qs<HTMLButtonElement>('#case-to-archive').textContent = `[ all ${projects.length} repos ]`;
+    qs<HTMLParagraphElement>('#archive-bio').textContent = identity.bio;
+
+    qs<HTMLDivElement>('#archive-skills').innerHTML = identity.skills
+      .map((s) => `<span class="skill-tag">${s}</span>`)
+      .join('');
+
+    this.renderArchiveCards('all');
+
     const firstLink = pedestalLinks[0];
     this.pedestalLink.href = firstLink.url;
     this.pedestalLinkLabel.textContent = firstLink.label;
+  }
+
+  private renderArchiveCards(filter: 'all' | ProjectCategory): void {
+    const list =
+      filter === 'all'
+        ? PORTFOLIO_DATA.projects
+        : PORTFOLIO_DATA.projects.filter((p) => p.category === filter);
+
+    this.archiveGrid.innerHTML = '';
+    list.forEach((project) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'archive-card';
+      btn.innerHTML = `
+        <div class="archive-card-top">
+          <span>${project.code}</span>
+          <span class="archive-card-badge">${project.featured ? '◆ 3D VAULT' : project.language}</span>
+        </div>
+        <div class="archive-card-title">${project.title}</div>
+        <div class="archive-card-desc">${project.summaryP1}</div>
+        <div class="archive-card-foot">${project.language} · CLICK TO INSPECT →</div>
+      `;
+      btn.addEventListener('click', () => {
+        this.closeArchive(false);
+        this.world.inspectProject(project);
+      });
+      this.archiveGrid.appendChild(btn);
+    });
   }
 
   private setupPointer(): void {
@@ -107,6 +147,7 @@ class IglooPortfolioApp {
   private bindEvents(): void {
     qs<HTMLButtonElement>('#brand-home').addEventListener('click', () => {
       this.closeCaseStudy();
+      this.closeArchive(true);
       this.world.scrollToProgress(0);
     });
 
@@ -125,8 +166,29 @@ class IglooPortfolioApp {
     qs<HTMLButtonElement>('#case-close').addEventListener('click', () => this.closeCaseStudy());
     qs<HTMLButtonElement>('#case-prev').addEventListener('click', () => this.stepModal(-1));
     qs<HTMLButtonElement>('#case-next').addEventListener('click', () => this.stepModal(1));
+    qs<HTMLButtonElement>('#case-to-archive').addEventListener('click', () => {
+      this.closeCaseStudy();
+      this.openArchive();
+    });
+
+    qs<HTMLButtonElement>('#btn-open-archive').addEventListener('click', () => this.openArchive());
+    qs<HTMLButtonElement>('#archive-close').addEventListener('click', () => this.closeArchive(true));
+
+    const filters = qs<HTMLDivElement>('#archive-filters');
+    filters.querySelectorAll<HTMLButtonElement>('.filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        filters.querySelectorAll('.filter-btn').forEach((b) => b.classList.remove('is-active'));
+        btn.classList.add('is-active');
+        const filterVal = (btn.dataset.filter as 'all' | ProjectCategory) ?? 'all';
+        this.renderArchiveCards(filterVal);
+      });
+    });
 
     window.addEventListener('keydown', (e) => {
+      if (this.archiveView.classList.contains('is-open')) {
+        if (e.key === 'Escape') this.closeArchive(true);
+        return;
+      }
       if (this.caseView.classList.contains('is-open')) {
         if (e.key === 'Escape') this.closeCaseStudy();
         if (e.key === 'ArrowRight') this.stepModal(1);
@@ -146,14 +208,14 @@ class IglooPortfolioApp {
   }
 
   private handleProgress(p: number): void {
-    const atSummit = p < 0.08;
-    const inPedestal = p > 0.91;
+    const atSummit = p < 0.06;
+    const inPedestal = p > 0.92;
 
     this.brandMeta.classList.toggle('is-hidden', !atSummit);
     this.manifestoBlock.classList.toggle('is-hidden', !atSummit);
-    this.scrollHint.classList.toggle('is-hidden', p > 0.06);
+    this.scrollHint.classList.toggle('is-hidden', p > 0.05);
 
-    this.ghostBackdrop.classList.toggle('is-visible', p > 0.1 && p < 0.78);
+    this.ghostBackdrop.classList.toggle('is-visible', p > 0.08 && p < 0.8);
     this.pedestalNav.classList.toggle('is-visible', inPedestal);
     this.pedestalNav.setAttribute('aria-hidden', String(!inPedestal));
   }
@@ -195,8 +257,7 @@ class IglooPortfolioApp {
       scrambleText(this.crystalDate, callout.project.dateCode, 340);
     }
 
-    // Position labels tightly around the projected ice slab corners (matching video 00:08 - 00:10)
-    const tlLabelX = callout.tl.x - 165;
+    const tlLabelX = callout.tl.x - 190;
     const tlLabelY = callout.tl.y - 46;
     const trLabelX = callout.tr.x + 48;
     const trLabelY = callout.tr.y - 26;
@@ -210,7 +271,7 @@ class IglooPortfolioApp {
     const polyPts = `${callout.tl.x.toFixed(1)},${callout.tl.y.toFixed(1)} ${callout.tr.x.toFixed(1)},${callout.tr.y.toFixed(1)} ${callout.br.x.toFixed(1)},${callout.br.y.toFixed(1)}`;
     this.crystalCalloutLayer.innerHTML = `
       <polygon points="${polyPts}" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="1" />
-      <line x1="${callout.tl.x.toFixed(1)}" y1="${callout.tl.y.toFixed(1)}" x2="${(tlLabelX + 120).toFixed(1)}" y2="${(tlLabelY + 34).toFixed(1)}" stroke="rgba(255,255,255,0.65)" stroke-width="1" />
+      <line x1="${callout.tl.x.toFixed(1)}" y1="${callout.tl.y.toFixed(1)}" x2="${(tlLabelX + 130).toFixed(1)}" y2="${(tlLabelY + 34).toFixed(1)}" stroke="rgba(255,255,255,0.65)" stroke-width="1" />
       <line x1="${callout.tr.x.toFixed(1)}" y1="${callout.tr.y.toFixed(1)}" x2="${(trLabelX - 8).toFixed(1)}" y2="${(trLabelY + 12).toFixed(1)}" stroke="rgba(255,255,255,0.65)" stroke-width="1" />
       <line x1="${callout.br.x.toFixed(1)}" y1="${callout.br.y.toFixed(1)}" x2="${(brLabelX - 8).toFixed(1)}" y2="${(brLabelY + 8).toFixed(1)}" stroke="rgba(255,255,255,0.65)" stroke-width="1" />
       <rect x="${(callout.tl.x - 2).toFixed(1)}" y="${(callout.tl.y - 2).toFixed(1)}" width="4" height="4" fill="#ffffff" />
@@ -229,21 +290,50 @@ class IglooPortfolioApp {
     this.world.setPedestalSculpture(item.sculpture);
   }
 
+  private openArchive(): void {
+    this.appRoot.classList.add('is-case-open');
+    this.archiveView.classList.add('is-open');
+    this.archiveView.setAttribute('aria-hidden', 'false');
+    this.world.setOverlayBlocked(true);
+  }
+
+  private closeArchive(unblockWorld: boolean): void {
+    if (!this.archiveView.classList.contains('is-open')) return;
+    this.archiveView.classList.remove('is-open');
+    this.archiveView.setAttribute('aria-hidden', 'true');
+    if (unblockWorld) {
+      this.appRoot.classList.remove('is-case-open');
+      this.world.setOverlayBlocked(false);
+    }
+  }
+
   private openCaseStudy(project: ProjectItem): void {
     this.activeModalIndex = PORTFOLIO_DATA.projects.findIndex((p) => p.id === project.id);
 
     this.appRoot.classList.add('is-case-open');
     this.caseView.classList.add('is-open');
     this.caseView.setAttribute('aria-hidden', 'false');
+    this.world.setOverlayBlocked(true);
 
-    scrambleText(qs<HTMLDivElement>('#case-label-summary'), '/////// Summary', 320);
-    scrambleText(qs<HTMLParagraphElement>('#case-p1'), project.summaryP1, 680);
-    scrambleText(qs<HTMLParagraphElement>('#case-p2'), project.summaryP2, 780);
+    scrambleText(qs<HTMLDivElement>('#case-label-summary'), `/////// ${project.code}`, 320);
+    scrambleText(qs<HTMLDivElement>('#case-title-line'), project.title, 400);
+    scrambleText(qs<HTMLParagraphElement>('#case-p1'), project.summaryP1, 560);
+    scrambleText(qs<HTMLParagraphElement>('#case-p2'), project.summaryP2, 660);
 
     qs<HTMLDivElement>('#case-discover').innerHTML = project.discover
       .map((d) => `<div>[ ${d} ]</div>`)
       .join('');
-    qs<HTMLAnchorElement>('#case-visit').href = project.websiteUrl;
+
+    const ghLink = qs<HTMLAnchorElement>('#case-visit-github');
+    ghLink.href = project.githubUrl;
+
+    const liveLink = qs<HTMLAnchorElement>('#case-visit-live');
+    if (project.liveUrl) {
+      liveLink.href = project.liveUrl;
+      liveLink.hidden = false;
+    } else {
+      liveLink.hidden = true;
+    }
   }
 
   private stepModal(delta: 1 | -1): void {
@@ -257,6 +347,7 @@ class IglooPortfolioApp {
     this.appRoot.classList.remove('is-case-open');
     this.caseView.classList.remove('is-open');
     this.caseView.setAttribute('aria-hidden', 'true');
+    this.world.setOverlayBlocked(false);
     this.world.closeInspection();
   }
 }
