@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 import { LoadedAssets } from '../engine/AssetLibrary';
 import { GLSL_FBM_3D, GLSL_SIMPLEX_NOISE_3D } from '../shaders/noise.glsl';
+import { Spring1D } from '../utils/math';
+import { patchMaterialWithEnvAndSnow, SharedEnvironmentUniforms } from '../utils/snowShader';
 
 /**
- * Photorealistic Segmented Portal Iris Gate matching the user's Image 1:
- * - Outer heavy beveled stone/ice ring segments with real cliff_side PBR normal/roughness maps
- * - Luminous recessed inner ring light casting grazing highlights across stone crevices
- * - Multi-depth floating inner arc chunks
- * - GLSL Voronoi caustic filament web & volumetric flare halo
+ * Segmented Portal Iris Gate:
+ * - Beveled stone/ice ring segments with snow/rime crevices & edge-wear roughness
+ * - Luminous recessed collar light casting grazing highlights
+ * - Independent floating inner arc orbits with spring damping & camera parallax
+ * - Voronoi caustic energy web + volumetric flare halo
  */
 export class PortalGate {
   public readonly group = new THREE.Group();
@@ -16,11 +18,21 @@ export class PortalGate {
   private readonly outerRingGroup = new THREE.Group();
   private readonly midRingGroup = new THREE.Group();
   private readonly innerRingGroup = new THREE.Group();
+  private readonly midArcs: Array<{ mesh: THREE.Mesh; baseZ: number; phase: number }> = [];
+  private readonly innerArcs: Array<{ mesh: THREE.Mesh; baseZ: number; phase: number }> = [];
   private readonly causticMat: THREE.ShaderMaterial;
   private readonly ringGlowMat: THREE.MeshBasicMaterial;
   private readonly innerCenterCore: THREE.Mesh;
 
-  constructor(scene: THREE.Scene, assets: LoadedAssets) {
+  private readonly outerScaleSpring = new Spring1D(1);
+  private readonly midScaleSpring = new Spring1D(1);
+  private readonly innerScaleSpring = new Spring1D(1);
+
+  constructor(
+    scene: THREE.Scene,
+    assets: LoadedAssets,
+    shared: SharedEnvironmentUniforms
+  ) {
     this.group.position.copy(this.center);
 
     const stoneDiff = assets.cliffTextures.map.clone();
@@ -36,64 +48,68 @@ export class PortalGate {
     stoneRough.needsUpdate = true;
 
     const stoneMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#848c97'),
+      color: new THREE.Color('#7f8a98'),
       map: stoneDiff,
       normalMap: stoneNor,
-      normalScale: new THREE.Vector2(1.5, 1.5),
+      normalScale: new THREE.Vector2(1.55, 1.55),
       roughnessMap: stoneRough,
       roughness: 0.56,
-      metalness: 0.18,
-      envMapIntensity: 1.5,
+      metalness: 0.16,
+      envMapIntensity: 1.45,
     });
-    stoneMat.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        `#include <map_fragment>
-        float sLum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(sLum * 0.92, sLum * 0.96, sLum * 1.04), 0.9);`
-      );
-    };
+    patchMaterialWithEnvAndSnow(stoneMat, shared, {
+      snowStrength: 0.62,
+      snowThreshold: 0.5,
+      desaturateRock: 0.88,
+      enableSparkle: false,
+      customCacheKey: 'portal-stone-snow-v2',
+    });
 
     const iceOverlayMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#a4aeb9'),
+      color: new THREE.Color('#a4b2c4'),
       normalMap: assets.iceNormalMap,
-      normalScale: new THREE.Vector2(0.85, 0.85),
+      normalScale: new THREE.Vector2(0.95, 0.95),
       roughnessMap: assets.iceRoughnessMap,
-      roughness: 0.44,
-      metalness: 0.22,
-      envMapIntensity: 1.6,
+      roughness: 0.42,
+      metalness: 0.24,
+      envMapIntensity: 1.65,
+    });
+    patchMaterialWithEnvAndSnow(iceOverlayMat, shared, {
+      snowStrength: 0.45,
+      snowThreshold: 0.55,
+      desaturateRock: 0.35,
+      enableSparkle: false,
+      customCacheKey: 'portal-ice-rime-v2',
     });
 
-    // 1. Outer Ring (8 heavy chamfered stone/ice segments)
+    // 1. Outer Ring (8 chamfered stone/ice segments)
     const outerCount = 8;
     const outerStep = (Math.PI * 2) / outerCount;
     for (let i = 0; i < outerCount; i++) {
-      const seg = this.createBeveledArc(3.18, 4.45, 0.88, outerStep * 0.91, stoneMat);
+      const seg = this.createBeveledArc(3.18, 4.45, 0.9, outerStep * 0.91, stoneMat);
       seg.rotation.z = i * outerStep + 0.18;
       this.outerRingGroup.add(seg);
     }
 
-    // Inner bright luminous rim collar nestled inside outer ring
-    this.ringGlowMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color('#f4f8ff'),
-    });
+    this.ringGlowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#e9f2ff') });
     const innerGlowRing = new THREE.Mesh(
-      new THREE.TorusGeometry(3.16, 0.085, 18, 128),
+      new THREE.TorusGeometry(3.16, 0.08, 18, 128),
       this.ringGlowMat
     );
     this.outerRingGroup.add(innerGlowRing);
 
-    // 2. Mid Floating Arc Chunks (varied Z depths & angles like Image 1)
+    // 2. Mid Floating Arc Chunks
     const midSpecs = [
       { a0: 1.15, span: 0.82, r0: 1.88, r1: 2.48, z: 0.35 },
       { a0: 0.12, span: 0.72, r0: 1.75, r1: 2.38, z: -0.22 },
       { a0: -0.78, span: 0.35, r0: 1.62, r1: 2.15, z: 0.18 },
     ];
-    midSpecs.forEach((spec) => {
+    midSpecs.forEach((spec, idx) => {
       const seg = this.createBeveledArc(spec.r0, spec.r1, 0.56, spec.span, iceOverlayMat);
       seg.rotation.z = spec.a0;
       seg.position.z = spec.z;
       this.midRingGroup.add(seg);
+      this.midArcs.push({ mesh: seg, baseZ: spec.z, phase: idx * 2.1 });
     });
 
     // 3. Inner Stepped Floating Arcs
@@ -103,27 +119,27 @@ export class PortalGate {
       { a0: 0.88, span: 0.65, r0: 0.96, r1: 1.38, z: 0.35 },
       { a0: -0.25, span: 0.32, r0: 0.98, r1: 1.32, z: 0.42 },
     ];
-    innerSpecs.forEach((spec) => {
+    innerSpecs.forEach((spec, idx) => {
       const seg = this.createBeveledArc(spec.r0, spec.r1, 0.48, spec.span, stoneMat);
       seg.rotation.z = spec.a0;
       seg.position.z = spec.z;
       this.innerRingGroup.add(seg);
+      this.innerArcs.push({ mesh: seg, baseZ: spec.z, phase: idx * 1.4 + 0.5 });
     });
 
-    // Subtle recessed center dark-chrome core sphere inside the ring
     this.innerCenterCore = new THREE.Mesh(
       new THREE.SphereGeometry(0.68, 32, 32),
       new THREE.MeshStandardMaterial({
-        color: '#636b76',
-        roughness: 0.42,
-        metalness: 0.35,
+        color: '#5c6675',
+        roughness: 0.38,
+        metalness: 0.42,
         normalMap: assets.iceNormalMap,
-        envMapIntensity: 1.2,
+        envMapIntensity: 1.25,
       })
     );
     this.innerCenterCore.position.z = -0.35;
 
-    // 4. Voronoi Caustic Energy Web & Radiant Halo Ring Shader
+    // 4. Voronoi Caustic Filament Web
     this.causticMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -147,7 +163,6 @@ export class PortalGate {
         ${GLSL_SIMPLEX_NOISE_3D}
         ${GLSL_FBM_3D}
 
-        // Fast 2D cellular Voronoi edge distance for realistic ice/light caustic filaments
         vec2 hash22(vec2 p) {
           p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)));
           return fract(sin(p) * 43758.5453);
@@ -186,7 +201,6 @@ export class PortalGate {
           float vEdge = voronoiEdge(p * 6.5 + vec2(swirl * 1.5), uTime * 0.45);
           float softWisps = smoothstep(0.22, 0.01, vEdge) * (0.45 + 0.55 * swirl);
 
-          // Intense bright rim band at outer edge (r ~ 0.87) + organic radial mist flares
           float rimBand = exp(-pow((r - 0.87) * 9.5, 2.0));
           float flareRays = pow(0.5 + 0.5 * sin(ang * 3.0 + swirl * 2.8 - uTime * 0.35), 4.0) * rimBand;
 
@@ -194,9 +208,9 @@ export class PortalGate {
           float intensity =
             softWisps * radialMask * (0.28 + 0.25 * uProximity) +
             rimBand * (0.58 + 0.45 * uProximity) +
-            flareRays * 0.65;
+            flareRays * 0.55;
 
-          vec3 col = mix(vec3(0.76, 0.82, 0.9), vec3(1.0), clamp(rimBand + flareRays, 0.0, 1.0));
+          vec3 col = mix(vec3(0.76, 0.84, 0.94), vec3(1.0), clamp(rimBand + flareRays, 0.0, 1.0));
           gl_FragColor = vec4(col, clamp(intensity, 0.0, 0.88));
         }
       `,
@@ -205,10 +219,9 @@ export class PortalGate {
     const causticDisc = new THREE.Mesh(new THREE.PlaneGeometry(7.35, 7.35), this.causticMat);
     causticDisc.position.z = -0.1;
 
-    // Dedicated grazing point lights casting crisp highlights across the bevelled inner segments
-    const rimLightA = new THREE.PointLight('#ffffff', 16, 12, 1.4);
+    const rimLightA = new THREE.PointLight('#fff8ef', 16, 12, 1.4);
     rimLightA.position.set(2.4, 2.2, 1.8);
-    const rimLightB = new THREE.PointLight('#dbe7f5', 14, 12, 1.4);
+    const rimLightB = new THREE.PointLight('#c7dcf5', 14, 12, 1.4);
     rimLightB.position.set(-2.5, -2.0, 1.5);
 
     this.group.add(
@@ -247,19 +260,53 @@ export class PortalGate {
     return new THREE.Mesh(geo, mat);
   }
 
-  public update(elapsed: number, cameraPos: THREE.Vector3): void {
+  public update(
+    elapsed: number,
+    delta: number,
+    cameraPos: THREE.Vector3,
+    reducedMotion: boolean
+  ): void {
+    const dt = Math.min(delta, 0.033);
     const dist = Math.abs(cameraPos.z - this.center.z);
     const proximity = THREE.MathUtils.smoothstep(16 - dist, 0, 15);
+    const rate = reducedMotion ? 0.25 : 1.0;
 
-    this.outerRingGroup.rotation.z = elapsed * 0.07 + proximity * 0.45;
-    this.midRingGroup.rotation.z = -elapsed * 0.14 - proximity * 0.85;
-    this.innerRingGroup.rotation.z = elapsed * 0.19 + proximity * 1.1;
+    this.outerRingGroup.rotation.z = (elapsed * 0.065 + proximity * 0.42) * rate;
+    this.midRingGroup.rotation.z = (-elapsed * 0.13 - proximity * 0.8) * rate;
+    this.innerRingGroup.rotation.z = (elapsed * 0.18 + proximity * 1.05) * rate;
 
-    this.outerRingGroup.scale.setScalar(1 + proximity * 0.14);
-    this.midRingGroup.scale.setScalar(1 + proximity * 0.22);
-    this.innerRingGroup.scale.setScalar(1 + proximity * 0.3);
+    // Spring-damped iris dilation
+    this.outerRingGroup.scale.setScalar(
+      this.outerScaleSpring.step(1 + proximity * 0.14, 5.2, 0.78, dt)
+    );
+    this.midRingGroup.scale.setScalar(
+      this.midScaleSpring.step(1 + proximity * 0.22, 4.6, 0.74, dt)
+    );
+    this.innerRingGroup.scale.setScalar(
+      this.innerScaleSpring.step(1 + proximity * 0.3, 4.2, 0.7, dt)
+    );
+
+    // Subtle independent Z breathing on floating inner arcs
+    for (let i = 0; i < this.midArcs.length; i++) {
+      const a = this.midArcs[i];
+      a.mesh.position.z = a.baseZ + Math.sin(elapsed * 0.75 + a.phase) * 0.11 * rate;
+    }
+    for (let i = 0; i < this.innerArcs.length; i++) {
+      const a = this.innerArcs[i];
+      a.mesh.position.z = a.baseZ + Math.cos(elapsed * 0.92 + a.phase) * 0.14 * rate;
+    }
 
     this.causticMat.uniforms.uTime.value = elapsed;
     this.causticMat.uniforms.uProximity.value = proximity;
+  }
+
+  public dispose(): void {
+    this.group.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) {
+        obj.geometry.dispose();
+        if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+        else obj.material.dispose();
+      }
+    });
   }
 }

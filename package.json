@@ -9,11 +9,17 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
     "gsap": "^3.12.7",
-    "three": "^0.174.0"
+    "n8ao": "2.1.2",
+    "postprocessing": "6.39.6",
+    "three": "^0.174.0",
+    "three-mesh-bvh": "0.10.1"
   },
   "devDependencies": {
+    "@gltf-transform/cli": "4.5.1",
     "@types/three": "^0.174.0",
+    "stats-gl": "4.2.3",
     "typescript": "^5.7.3",
     "vite": "^6.2.0"
   }

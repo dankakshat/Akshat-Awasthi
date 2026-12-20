@@ -76,20 +76,59 @@
         </div>
       </div>
 
-      <!-- Bottom Bar: Sound Toggle Left, Minimal Archive Trigger Right -->
+      <!-- Bottom Bar: Sound Toggle & Quality Selector Left, Minimal Archive Trigger Right -->
       <footer class="hud-bottom">
-        <button class="sound-toggle" id="btn-sound" type="button">
-          <span class="sound-wave" id="sound-wave" aria-hidden="true">
-            <i></i><i></i><i></i><i></i><i></i>
-          </span>
-          <span id="sound-label">Sound: Off</span>
-        </button>
+        <div class="hud-bottom-left">
+          <button class="sound-toggle" id="btn-sound" type="button">
+            <span class="sound-wave" id="sound-wave" aria-hidden="true">
+              <i></i><i></i><i></i><i></i><i></i>
+            </span>
+            <span id="sound-label">Sound: Off</span>
+          </button>
+
+          <div class="quality-wrap" id="quality-wrap">
+            <button
+              class="quality-trigger"
+              id="btn-quality"
+              type="button"
+              aria-haspopup="listbox"
+              aria-expanded="false"
+              aria-controls="quality-menu"
+            >[ Quality: Auto ]</button>
+            <div class="quality-menu" id="quality-menu" role="listbox" aria-label="Render quality" hidden>
+              <button class="quality-opt is-active" data-quality="auto" role="option" aria-selected="true" type="button">Auto</button>
+              <button class="quality-opt" data-quality="ultra" role="option" aria-selected="false" type="button">Ultra</button>
+              <button class="quality-opt" data-quality="high" role="option" aria-selected="false" type="button">High</button>
+              <button class="quality-opt" data-quality="medium" role="option" aria-selected="false" type="button">Medium</button>
+              <button class="quality-opt" data-quality="low" role="option" aria-selected="false" type="button">Low</button>
+            </div>
+          </div>
+        </div>
 
         <div class="hud-bottom-right">
           <span class="scroll-hint" id="scroll-hint">SCROLL TO EXPLORE</span>
           <button class="archive-trigger" id="btn-open-archive" type="button">[ Archive // 21 ]</button>
         </div>
       </footer>
+
+      <!-- Non-blocking slow-frame quality hint (shown at most once per session) -->
+      <div class="perf-hint" id="perf-hint" role="status" aria-live="polite" hidden>
+        <span>Running slow?</span>
+        <button class="perf-hint-btn" id="perf-hint-low" type="button">[ Try Low ]</button>
+        <button class="perf-hint-close" id="perf-hint-dismiss" type="button" aria-label="Dismiss hint">×</button>
+      </div>
+
+      <!-- Static WebGL Fallback (shown only if WebGL initialization fails) -->
+      <div class="webgl-fallback" id="webgl-fallback" hidden>
+        <div class="fallback-inner">
+          <div class="case-section-label">/////// AKSHAT AWASTHI · @DANKAKSHAT</div>
+          <h1 class="fallback-title">AKSHAT AWASTHI</h1>
+          <p class="fallback-bio" id="fallback-bio"></p>
+          <p class="fallback-note">WebGL is unavailable in this browser or device. Showing static portfolio archive.</p>
+          <div class="fallback-links" id="fallback-links"></div>
+          <div class="archive-grid" id="fallback-grid"></div>
+        </div>
+      </div>
 
       <!-- Bottom-Center Minimal Pedestal Carousel -->
       <div class="pedestal-nav" id="pedestal-nav" aria-hidden="true">

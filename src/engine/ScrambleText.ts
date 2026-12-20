@@ -1,19 +1,28 @@
 const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/+-◆';
-
 const activeTimers = new WeakMap<HTMLElement, number>();
 
+function prefersReducedMotion(): boolean {
+  try {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Kinetic architectural text-scramble reveal matching Igloo-style monospace decode.
+ * Kinetic architectural text-scramble reveal matching monospace decode.
+ * Immediately sets final text when prefers-reduced-motion is active.
  */
 export function scrambleText(el: HTMLElement, targetText: string, durationMs = 520): void {
   const prevTimer = activeTimers.get(el);
   if (prevTimer !== undefined) {
     window.clearInterval(prevTimer);
+    activeTimers.delete(el);
   }
 
   const length = targetText.length;
-  if (length === 0) {
-    el.textContent = '';
+  if (length === 0 || prefersReducedMotion()) {
+    el.textContent = targetText;
     return;
   }
 
